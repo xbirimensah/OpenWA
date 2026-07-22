@@ -706,6 +706,7 @@ export function validateEnv(config: EnvConfig): EnvConfig {
     'STATUS_SEED_ON_READY',
     'STORE_EPHEMERAL_MESSAGES',
     'RESOLVE_LID_TO_PHONE',
+    'AGENT_CONTEXT_ENABLED',
     'SIMULATE_TYPING',
     'SEARCH_ENABLED',
     'SEARCH_CONTAINS_ENABLED',
