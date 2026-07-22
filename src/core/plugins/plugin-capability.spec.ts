@@ -16,6 +16,7 @@ import {
 import {
   PLUGIN_CONVERSATION_MAPPING_PORT,
   PLUGIN_INSTANCE_PORT,
+  PLUGIN_MESSAGE_ANNOTATION_PORT,
   PLUGIN_MESSAGE_PORT,
   PLUGIN_SESSION_PORT,
 } from './plugin-host-ports';
@@ -1315,5 +1316,79 @@ describe('PluginLoaderService capability facade — ctx.storage', () => {
     const ctx = contextFor(makePlugin(['sess-1'], ['storage:use'], ['sess-1']));
     await expect(ctx.storage.get('anything')).resolves.toBeNull();
     expect(backing.get).toHaveBeenCalledWith('anything');
+  });
+});
+
+describe('PluginLoaderService capability facade — ctx.annotations', () => {
+  let loader: PluginLoaderService;
+  let annotations: { upsert: jest.Mock };
+  let moduleRef: { get: jest.Mock };
+
+  beforeEach(() => {
+    annotations = { upsert: jest.fn().mockResolvedValue({ messageId: 'm1', kind: 'transcript', status: 'pending' }) };
+    moduleRef = {
+      get: jest.fn().mockImplementation((token: unknown) => {
+        if (token === PLUGIN_MESSAGE_ANNOTATION_PORT) return annotations;
+        return { getEngine: jest.fn() };
+      }),
+    };
+    loader = new PluginLoaderService(
+      { get: jest.fn().mockReturnValue(undefined) } as unknown as ConfigService,
+      new HookManager(),
+      { createPluginStorage: jest.fn().mockReturnValue({}) } as unknown as PluginStorageService,
+      moduleRef as unknown as ModuleRef,
+    );
+  });
+
+  function contextFor(plugin: PluginInstance): PluginContext {
+    return (
+      loader as unknown as { capabilities: { createPluginContext: (p: PluginInstance) => PluginContext } }
+    ).capabilities.createPluginContext(plugin);
+  }
+
+  it('writes only for the activated session and binds provider identity to the manifest', async () => {
+    const ctx = contextFor(makePlugin(['sess-1'], ['message-annotations:write'], ['sess-1']));
+    const input = {
+      kind: 'transcript' as const,
+      status: 'pending' as const,
+      processorVersion: '1',
+      externalProcessing: false,
+    };
+
+    await ctx.annotations.upsert('sess-1', 'message-1', input);
+
+    expect(moduleRef.get).toHaveBeenCalledWith(PLUGIN_MESSAGE_ANNOTATION_PORT, { strict: false });
+    expect(annotations.upsert).toHaveBeenCalledWith('sess-1', 'message-1', 'test-ext', input);
+  });
+
+  it('exposes no read, list or search verb on the annotation capability', () => {
+    const ctx = contextFor(makePlugin(['sess-1'], ['message-annotations:write'], ['sess-1']));
+    expect(Object.keys(ctx.annotations)).toEqual(['upsert']);
+  });
+
+  it('denies annotation writes without the dedicated permission before resolving the store', async () => {
+    const ctx = contextFor(makePlugin(['sess-1'], [], ['sess-1']));
+    const input = {
+      kind: 'transcript' as const,
+      status: 'pending' as const,
+      processorVersion: '1',
+      externalProcessing: false,
+    };
+
+    await expect(ctx.annotations.upsert('sess-1', 'message-1', input)).rejects.toBeInstanceOf(PluginCapabilityError);
+    expect(moduleRef.get).not.toHaveBeenCalled();
+  });
+
+  it('denies annotation writes outside the active session before resolving the store', async () => {
+    const ctx = contextFor(makePlugin(['*'], ['message-annotations:write'], ['sess-1']));
+    const input = {
+      kind: 'transcript' as const,
+      status: 'pending' as const,
+      processorVersion: '1',
+      externalProcessing: false,
+    };
+
+    await expect(ctx.annotations.upsert('sess-2', 'message-1', input)).rejects.toBeInstanceOf(PluginCapabilityError);
+    expect(moduleRef.get).not.toHaveBeenCalled();
   });
 });

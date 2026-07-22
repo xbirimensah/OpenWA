@@ -475,4 +475,7 @@ export const EXPORT_TABLES: AnyExportTable[] = [
 export const EXPORT_TABLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   // Claims expire within 24 hours; a restored key would only block or replay a send it never saw.
   send_idempotency_keys: 'short-lived Idempotency-Key claims (24 h TTL), meaningless after a restore',
+  // Fork feature. Derived content (transcripts) a provider can produce again; kept out of archives so a transcript
+  // never outlives its message in a backup, and a replace-all import's message delete clears it by trigger anyway.
+  message_annotations: 'derived provider content (transcripts), regenerable and kept out of archives',
 };

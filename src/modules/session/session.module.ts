@@ -20,6 +20,7 @@ import { WebhookOutboxModule } from '../webhook/webhook-outbox.module';
 import { StatusStoreModule } from '../status-store/status-store.module';
 import { ChatMediaModule } from '../chat-media/chat-media.module';
 import { AutomationModule } from '../automation/automation.module';
+import { MessageAnnotationsModule } from '../message/message-annotations.module';
 import { PLUGIN_SESSION_PORT } from '../../core/plugins/plugin-host-ports';
 
 @Module({
@@ -33,6 +34,8 @@ import { PLUGIN_SESSION_PORT } from '../../core/plugins/plugin-host-ports';
     StatusStoreModule,
     ChatMediaModule,
     AutomationModule,
+    // Fork feature: the annotation store the message projector announces eligible inbound media to.
+    MessageAnnotationsModule,
   ],
   controllers: [SessionController],
   providers: [

@@ -4,6 +4,10 @@ import type { ConfigLayerManifest } from './plugin-activation';
 // creating any runtime module edge from core back into a feature module.
 import type { MessageResponseDto } from '../../modules/message/dto';
 import type { HandoverState } from '../../modules/integration/entities/conversation-mapping.entity';
+import type {
+  MessageAnnotationLifecycle,
+  UpsertMessageAnnotationInput,
+} from '../../modules/message/message-annotation.service';
 
 /**
  * The narrow slices of host feature services that plugin capability code invokes — one port per
@@ -126,6 +130,19 @@ export interface PluginSearchRegistryPort {
   setActive(id: string): void;
 }
 
+/**
+ * Provider-owned annotation write (fork feature). Write-only on purpose: there is no get/list/search verb,
+ * so a plugin holding `message-annotations:write` cannot read a transcript back or browse messages.
+ */
+export interface PluginMessageAnnotationPort {
+  upsert(
+    sessionId: string,
+    messageId: string,
+    provider: string,
+    input: UpsertMessageAnnotationInput,
+  ): Promise<MessageAnnotationLifecycle>;
+}
+
 /** Message send/history surface, bound to MessageService by MessageModule. */
 export const PLUGIN_MESSAGE_PORT = Symbol('PLUGIN_MESSAGE_PORT');
 /** Session engine resolution, bound to SessionService by SessionModule. */
@@ -136,3 +153,5 @@ export const PLUGIN_CONVERSATION_MAPPING_PORT = Symbol('PLUGIN_CONVERSATION_MAPP
 export const PLUGIN_INSTANCE_PORT = Symbol('PLUGIN_INSTANCE_PORT');
 /** Search-registry mutations, bound to SearchProviderRegistry by SearchModule. */
 export const PLUGIN_SEARCH_REGISTRY_PORT = Symbol('PLUGIN_SEARCH_REGISTRY_PORT');
+/** Annotation writes, bound to MessageAnnotationService by MessageAnnotationsModule. */
+export const PLUGIN_MESSAGE_ANNOTATION_PORT = Symbol('PLUGIN_MESSAGE_ANNOTATION_PORT');

@@ -29,6 +29,7 @@ import {
   type PluginLogger,
   type PluginManifest,
   type PluginMappingsCapability,
+  type PluginMessageAnnotationsCapability,
   type PluginMessagingCapability,
   type PluginNetCapability,
   type PluginStorage,
@@ -284,7 +285,22 @@ export class PluginCapabilityContext {
       conversations: this.buildConversationsCapability(plugin),
       handover: this.buildHandoverCapability(plugin),
       mappings: this.buildMappingsCapability(plugin),
+      annotations: this.buildAnnotationsCapability(plugin),
     };
+  }
+
+  /**
+   * Write-only annotation store (fork feature). The host binds `provider` to the manifest id, so one plugin
+   * cannot write or overwrite another provider's annotation; the session gates are the same as every verb's.
+   */
+  private buildAnnotationsCapability(plugin: PluginInstance): PluginMessageAnnotationsCapability {
+    return {
+      upsert: async (sessionId, messageId, input) => {
+        this.assertPermission(plugin.manifest, PluginCapabilityPermission.MESSAGE_ANNOTATIONS_WRITE);
+        this.assertSessionActive(plugin, sessionId);
+        return this.hostServices.getMessageAnnotationPort().upsert(sessionId, messageId, plugin.manifest.id, input);
+      },
+    } satisfies PluginMessageAnnotationsCapability;
   }
 
   // The plugin id is the host's field, passed apart from the plugin's meta so that a meta the logger cuts keeps it.

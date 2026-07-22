@@ -92,6 +92,7 @@ import { KeptHistory, ReceivedRow } from './received-row';
 import { KeptChatPurge, journalChatPurge, restoredChatPurge, type ChatPurgeSteps } from './chat-purge-record';
 import { HookManager } from '../../core/hooks';
 import { StatusStoreService } from '../status-store/status-store.service';
+import { MessageAnnotationService } from '../message/message-annotation.service';
 import { captureSessionWrites } from '../../common/utils/session-write-scope';
 import {
   IncomingMessage,
@@ -175,6 +176,7 @@ describe('SessionService', () => {
   let configService: jest.Mocked<Partial<ConfigService>>;
   let lidMappingStore: jest.Mocked<Partial<LidMappingStoreService>>;
   let statusStore: jest.Mocked<Partial<StatusStoreService>>;
+  let messageAnnotationService: { requestForMessage: jest.Mock };
   let auditService: { logWarn: jest.Mock; logInfo: jest.Mock };
   let mockEngine: Record<string, jest.Mock>;
 
@@ -335,6 +337,8 @@ describe('SessionService', () => {
       onSecondLid: jest.fn(),
     };
 
+    messageAnnotationService = { requestForMessage: jest.fn().mockResolvedValue(undefined) };
+
     statusStore = {
       captureWrites: jest.fn().mockImplementation((id: string) => captureSessionWrites(dataSource, id)),
       // Default: nothing freshly inserted (callers only dispatch status.received on created=true).
@@ -375,6 +379,7 @@ describe('SessionService', () => {
         { provide: ConfigService, useValue: configService },
         { provide: LidMappingStoreService, useValue: lidMappingStore },
         { provide: StatusStoreService, useValue: statusStore },
+        { provide: MessageAnnotationService, useValue: messageAnnotationService },
         ShutdownService,
       ],
     }).compile();
@@ -6954,6 +6959,35 @@ describe('SessionService', () => {
       expect(messageRepository.insert).toHaveBeenCalled();
       expect(dispatchedEvents('message.received')).toHaveLength(1);
       expect(eventsGateway.emitMessage).toHaveBeenCalled();
+    });
+
+    it('announces a persisted inbound media row through the annotation lifecycle', async () => {
+      (hookManager.execute as jest.Mock).mockImplementation((_event: string, data: unknown) =>
+        Promise.resolve({ continue: true, data }),
+      );
+      const callbacks = await startAndCaptureCallbacks();
+
+      callbacks.onMessage?.(makeMessage({ id: 'wa-voice-1', type: 'voice', body: '' }));
+      await flush();
+      await flush();
+
+      expect(messageAnnotationService.requestForMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'gen-uuid-1', sessionId: 'sess-uuid-1', type: 'voice' }),
+      );
+    });
+
+    it('does not announce an inbound message whose insert failed (no durable row to annotate)', async () => {
+      (hookManager.execute as jest.Mock).mockImplementation((_event: string, data: unknown) =>
+        Promise.resolve({ continue: true, data }),
+      );
+      (messageRepository.insert as jest.Mock).mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+      const callbacks = await startAndCaptureCallbacks();
+
+      callbacks.onMessage?.(makeMessage({ id: 'wa-voice-2', type: 'voice', body: '' }));
+      await flush();
+      await flush();
+
+      expect(messageAnnotationService.requestForMessage).not.toHaveBeenCalled();
     });
 
     it('still persists and dispatches an outgoing message when a plugin stops the hook chain', async () => {

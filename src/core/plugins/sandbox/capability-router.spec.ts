@@ -35,6 +35,9 @@ function makeContext() {
       get: jest.fn().mockResolvedValue(null),
       getByProvider: jest.fn().mockResolvedValue(null),
     },
+    annotations: {
+      upsert: jest.fn().mockResolvedValue({ messageId: 'm4', kind: 'transcript', status: 'complete' }),
+    },
   };
 }
 
@@ -142,6 +145,19 @@ describe('dispatchCapabilityVerb', () => {
         { sessionId: 's', chatId: 'c', instanceId: 'i' },
         undefined,
       ]),
+    ).rejects.toThrow(/non-empty string/i);
+  });
+
+  it('routes annotation writes only through the explicit allowlisted verb', async () => {
+    const ctx = makeContext();
+    const input = { kind: 'transcript', status: 'pending', processorVersion: '1', externalProcessing: false };
+    await dispatchCapabilityVerb(ctx, 'annotations.upsert', ['s', 'm4', input]);
+    expect(ctx.annotations.upsert).toHaveBeenCalledWith('s', 'm4', input);
+    await expect(
+      dispatchCapabilityVerb(ctx as unknown as CapabilityContext, 'annotations.upsert', ['s', 'm4', undefined]),
+    ).rejects.toThrow(/annotation object/);
+    await expect(
+      dispatchCapabilityVerb(ctx as unknown as CapabilityContext, 'annotations.upsert', ['s', '', input]),
     ).rejects.toThrow(/non-empty string/i);
   });
 

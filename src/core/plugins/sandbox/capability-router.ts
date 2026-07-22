@@ -1,8 +1,9 @@
 import { ConversationSendEnvelope, PluginContext } from '../plugin.interfaces';
 import { HandoverState } from '../../../modules/integration/entities/conversation-mapping.entity';
+import type { UpsertMessageAnnotationInput } from '../../../modules/message/message-annotation.service';
 
 /** The subset of the plugin context a sandboxed plugin reaches across the bridge. */
-export type CapabilityContext = Pick<PluginContext, 'messages' | 'engine' | 'storage' | 'net'> & {
+export type CapabilityContext = Pick<PluginContext, 'messages' | 'engine' | 'storage' | 'net' | 'annotations'> & {
   conversations: {
     send(env: ConversationSendEnvelope): Promise<unknown>;
   };
@@ -99,6 +100,14 @@ export async function dispatchCapabilityVerb(
       return context.mappings.get(mappingKey(0));
     case 'mappings.getByProvider':
       return context.mappings.getByProvider(s(0), s(1));
+    case 'annotations.upsert': {
+      // The store validates every field; only the shape is checked here, so a malformed call fails at the bridge.
+      const input = args[2];
+      if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        throw new Error(`Capability ${verb}: argument 2 must be an annotation object`);
+      }
+      return context.annotations.upsert(s(0), s(1), input as UpsertMessageAnnotationInput);
+    }
     default:
       throw new Error(`Unknown capability verb: ${verb}`);
   }

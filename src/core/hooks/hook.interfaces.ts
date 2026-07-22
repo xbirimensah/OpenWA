@@ -20,6 +20,8 @@ export type HookEvent =
   | 'message:ack'
   | 'message:persisted'
   | 'message:deleted'
+  | 'message:annotation-requested'
+  | 'message:annotation-updated'
   // Webhook lifecycle
   | 'webhook:before'
   | 'webhook:queued' // After webhook job added to queue (queue mode only)
@@ -53,6 +55,8 @@ const HOOK_EVENT_REGISTRY: Record<HookEvent, true> = {
   'message:ack': true,
   'message:persisted': true,
   'message:deleted': true,
+  'message:annotation-requested': true,
+  'message:annotation-updated': true,
   'webhook:before': true,
   'webhook:queued': true,
   'webhook:delivered': true,

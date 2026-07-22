@@ -75,6 +75,7 @@ import { resolveFeatureFlags } from '../../config/feature-flags';
 import { StatusStoreService } from '../status-store/status-store.service';
 import { ChatMediaArchiveService } from '../chat-media/chat-media-archive.service';
 import { AutomationRulesService } from '../automation/automation-rules.service';
+import { MessageAnnotationService } from '../message/message-annotation.service';
 import { buildIncomingStatus, type IncomingStatus } from '../status-store/incoming-status';
 import type { StatusUpdate } from '../status-store/entities/status-update.entity';
 import {
@@ -605,6 +606,8 @@ export class MessageProjector {
     // The Baileys stores, shared services: the clear of an unlinked account runs against them, with no engine.
     @Optional() private readonly baileysMessageStore?: BaileysMessageStoreService,
     @Optional() private readonly chatStateStore?: ChatStateStoreService,
+    // Fork feature: announces eligible inbound media to annotation providers. Absent means no announcement.
+    @Optional() private readonly messageAnnotations?: MessageAnnotationService,
   ) {
     // The queue the delivery service keeps its refused dispatches in, so a pass withdraws or rewrites what a kept change
     // touches before the events it touches go out; one of its own where none is wired (a projector built standalone).
@@ -2950,6 +2953,10 @@ export class MessageProjector {
       // storage. Gated on `persisted` because the archive updates the row by id, and on a failed
       // insert there is no row to point at the file. A no-op unless archiving is enabled.
       void this.chatMediaArchive?.archive(dbMessage).catch(() => undefined);
+
+      // Fork feature, same gate: a provider may only be asked about a durable row. Only the row's id, session and
+      // type cross the hook, never its body or media; non-media types are not announced.
+      void this.messageAnnotations?.requestForMessage(dbMessage).catch(() => undefined);
     }
 
     const engineRef = dbMessage.engineRef ?? null;

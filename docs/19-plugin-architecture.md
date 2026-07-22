@@ -331,6 +331,7 @@ export interface PluginContext {
   conversations: PluginConversationsCapability; // requires 'conversation:send'
   handover: PluginHandoverCapability; // requires 'conversation:send'
   mappings: PluginMappingsCapability; // requires 'conversation:send'
+  annotations: PluginMessageAnnotationsCapability; // fork: requires 'message-annotations:write' (write-only)
 }
 
 export interface PluginLogger {
@@ -399,7 +400,27 @@ export interface PluginMappingsCapability {
   get(key: { sessionId: string; chatId: string; instanceId: string }): Promise<... | null>;
   getByProvider(instanceId: string, providerConversationId: string): Promise<... | null>;
 }
+
+// ctx.annotations (fork feature) — requires 'message-annotations:write'. Session-scoped write only: there is
+// no get, list or search. The host binds `provider` to the manifest id; the plugin cannot name another.
+export interface PluginMessageAnnotationsCapability {
+  upsert(sessionId: string, messageId: string, input: UpsertMessageAnnotationInput): Promise<{
+    messageId: string;
+    provider: string;
+    kind: 'transcript';
+    status: 'pending' | 'complete' | 'failed' | 'expired';
+    language?: string;
+    externalProcessing: boolean;
+  }>;
+}
 ```
+
+An annotation is derived content (a transcript) kept in `message_annotations`, beside the message row and never
+inside it, keyed on `(sessionId, messageId, provider, kind)`. The write is refused with a not-found error when the
+row does not belong to the session or was revoked. Database triggers delete a row's annotations when the row is
+deleted (retention, chat purge, session deletion, a replace-all import) or revoked, so an annotation never
+outlives its message. Annotations are not part of a data export. Transcript text never crosses a hook, a webhook
+or a message projection.
 
 `ctx.mappings.get` and `ctx.mappings.getByProvider` return the handover the plugin instance holds for
 the chat across its `@lid` and phone rows in the session: `human` outranks `closed`, which outranks
@@ -409,6 +430,21 @@ Uninstalling the plugin deletes its rows, as it deletes its `ctx.storage`, so a 
 `ctx.net.fetch` returns a serializable response (`{ ok, status, statusText, headers, body }`, body as
 a string) — no streaming and no live `Response` object, because it must cross the worker boundary via
 structured clone. The request has a default 15 s / hard-cap 30 s timeout and a 10 MB response cap.
+
+### Derived-content annotations
+
+An annotation provider can register `message:annotation-requested` and then call
+`ctx.annotations.upsert(sessionId, messageId, input)`. The host binds `provider` to the manifest id,
+checks the manifest session scope and operator activation before looking up the message, and selects only
+the message id for that scoped parent check. The store accepts only `kind: 'transcript'` today; status,
+language, SHA-256 media fingerprint, processor version, external-processing flag, transcript text, expiry,
+and a small scalar-only metadata object are bounded and validated.
+
+The capability is intentionally write-only: it has no `get`, `list`, or search operation. Neither the
+`Message` entity nor normal message/webhook projections gain annotations or transcript text. The lifecycle
+events carry only a media request `{ messageId, kind, messageType }` or a text-free status projection.
+There is no annotation REST endpoint in this foundation; an explicit, separately authorized read contract
+is required before any transcript retrieval is added.
 
 ### Plugin Storage
 
@@ -548,6 +584,8 @@ export type HookEvent =
   | 'message:ack'
   | 'message:persisted'
   | 'message:deleted'
+  | 'message:annotation-requested' // fork: a live inbound media row was persisted ({ messageId, kind, messageType })
+  | 'message:annotation-updated' // fork: an annotation was written (text-free lifecycle projection)
   // Webhook lifecycle
   | 'webhook:before'
   | 'webhook:queued'
@@ -828,8 +866,8 @@ URL / catalog), not an npm/github source descriptor.
 
 ### Permission model
 
-There are exactly **seven** capability permissions, declared in the manifest `permissions` array — five
-enforced at the capability boundary, plus two on the worker-declaration bridges: `webhook:ingress` at
+There are exactly **eight** capability permissions in this fork, declared in the manifest `permissions` array — six
+enforced at the capability boundary (the fork adds `message-annotations:write`), plus two on the worker-declaration bridges: `webhook:ingress` at
 load and at route subscription, and `search:provide` when the provider declaration reaches the host:
 
 ```typescript
@@ -852,6 +890,8 @@ export const PluginCapabilityPermission = {
   /** ctx.registerSearchProvider — serve /api/search. Under SEARCH_PROVIDER=auto the provider is also
    *  made ACTIVE, so an undeclared plugin would see every query the gateway serves. */
   SEARCH_PROVIDE: 'search:provide',
+  /** ctx.annotations.upsert (fork feature) — session-scoped derived-content write only. */
+  MESSAGE_ANNOTATIONS_WRITE: 'message-annotations:write',
 } as const;
 ```
 

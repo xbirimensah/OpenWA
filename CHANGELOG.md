@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Uninstalling a plugin deletes its conversation mappings with its storage, where it kept their chat ids with no way left to remove them; an adapter that keeps its chat links only in `ctx.mappings` links each chat again after a reinstall.
 
+### Added
+
+- Fork: `GET /api/sessions/{sessionId}/agent-context/messages/{messageId}`, present only with `AGENT_CONTEXT_ENABLED=true`, answers one inbound message with at most six earlier messages of the same conversation, each body capped at 1,000 characters, with the quote and current reactions read from the stored row. See `docs/bridge-hybrid-design.md`.
+- Fork: plugins that declare `message-annotations:write` can store a transcript beside a persisted message with the write-only `ctx.annotations.upsert` (no read, list or search). The new `message_annotations` table is scoped to a session and message; its rows are deleted with the message, on revoke, retention, purge and session delete alike, and are not part of data exports. A live inbound media message (voice, audio, video, image, document or sticker) fires `message:annotation-requested`, and a write fires `message:annotation-updated`; neither carries transcript text. No transcription provider is included.
+
 ### Fixed
 
 - whatsapp-web.js: the `400` for a refused group, privacy or channel id no longer explains the format of a phone id, which only a phone id needs.

@@ -9,6 +9,10 @@ import { hookConfigStore, hookOriginStore } from './worker-hooks';
 import type { HookEvent } from '../../hooks/hook.interfaces';
 import { ConversationSendEnvelope } from '../plugin.interfaces';
 import { HandoverState } from '../../../modules/integration/entities/conversation-mapping.entity';
+import type {
+  MessageAnnotationLifecycle,
+  UpsertMessageAnnotationInput,
+} from '../../../modules/message/message-annotation.service';
 
 interface Waiter {
   resolve: (value: unknown) => void;
@@ -170,6 +174,13 @@ export interface SandboxCapabilityContext {
     get(key: { sessionId: string; chatId: string; instanceId: string }): Promise<unknown>;
     getByProvider(instanceId: string, providerConversationId: string): Promise<unknown>;
   };
+  annotations: {
+    upsert(
+      sessionId: string,
+      messageId: string,
+      input: UpsertMessageAnnotationInput,
+    ): Promise<MessageAnnotationLifecycle>;
+  };
 }
 
 /** Build the proxy capability context handed to a sandboxed plugin in the worker. */
@@ -210,6 +221,10 @@ export function buildSandboxContext(client: WorkerCapabilityClient): SandboxCapa
       get: key => client.call('mappings.get', [key]),
       getByProvider: (instanceId, providerConversationId) =>
         client.call('mappings.getByProvider', [instanceId, providerConversationId]),
+    },
+    annotations: {
+      upsert: (sessionId, messageId, input) =>
+        client.call('annotations.upsert', [sessionId, messageId, input]) as Promise<MessageAnnotationLifecycle>,
     },
   };
 }

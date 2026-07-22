@@ -2,11 +2,13 @@ import type { ModuleRef } from '@nestjs/core';
 import {
   PLUGIN_CONVERSATION_MAPPING_PORT,
   PLUGIN_INSTANCE_PORT,
+  PLUGIN_MESSAGE_ANNOTATION_PORT,
   PLUGIN_MESSAGE_PORT,
   PLUGIN_SEARCH_REGISTRY_PORT,
   PLUGIN_SESSION_PORT,
   type PluginConversationMappingPort,
   type PluginInstancePort,
+  type PluginMessageAnnotationPort,
   type PluginMessagePort,
   type PluginSearchRegistryPort,
   type PluginSessionPort,
@@ -32,6 +34,13 @@ export class PluginHostServices {
 
   getMessagePort(): PluginMessagePort {
     return this.moduleRef.get<typeof PLUGIN_MESSAGE_PORT, PluginMessagePort>(PLUGIN_MESSAGE_PORT, { strict: false });
+  }
+
+  getMessageAnnotationPort(): PluginMessageAnnotationPort {
+    return this.moduleRef.get<typeof PLUGIN_MESSAGE_ANNOTATION_PORT, PluginMessageAnnotationPort>(
+      PLUGIN_MESSAGE_ANNOTATION_PORT,
+      { strict: false },
+    );
   }
 
   getSessionPort(): PluginSessionPort {
