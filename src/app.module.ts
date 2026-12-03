@@ -16,6 +16,7 @@ import { createSqlitePrepareDatabase, resolveSqliteJournalMode } from './databas
 import { SessionModule } from './modules/session/session.module';
 import { MessageModule } from './modules/message/message.module';
 import { AgentContextModule } from './modules/agent-context/agent-context.module';
+import { MetaCloudModule } from './modules/meta-cloud/meta-cloud.module';
 import { TemplateModule } from './modules/template/template.module';
 import { WebhookModule } from './modules/webhook/webhook.module';
 import { HealthModule } from './modules/health/health.module';
@@ -75,6 +76,13 @@ if (process.env.SEARCH_ENABLED !== 'false') {
 const agentContextModules: Array<Type | DynamicModule> = [];
 if (process.env.AGENT_CONTEXT_ENABLED === 'true') {
   agentContextModules.push(AgentContextModule);
+}
+
+// Fork: the WhatsApp Cloud API surface (a public webhook and the template routes) exists only on an instance
+// running that engine, so no other deployment gains a public route.
+const metaCloudModules: Array<Type | DynamicModule> = [];
+if (process.env.ENGINE_TYPE === 'meta-cloud-api') {
+  metaCloudModules.push(MetaCloudModule);
 }
 
 // Only mount the MCP server if explicitly enabled to avoid startup cost and
@@ -301,6 +309,7 @@ if (dashboardServingEnabled && dashboardBuildPresent) {
     SessionModule,
     MessageModule,
     ...agentContextModules,
+    ...metaCloudModules,
     TemplateModule,
     WebhookModule,
     HealthModule,

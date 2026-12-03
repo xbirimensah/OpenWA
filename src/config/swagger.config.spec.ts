@@ -229,6 +229,9 @@ describe('PUBLIC_PATHS drift guard', () => {
     'src/modules/health/health.controller.ts',
     'src/modules/infra/infra-status.controller.ts',
     'src/modules/integration/ingress.controller.ts',
+    // Fork: the WhatsApp Cloud API webhook. It carries @ApiExcludeController (Meta calls it, not API clients), so
+    // it adds no PUBLIC_PATHS entry.
+    'src/modules/meta-cloud/meta-cloud-webhook.controller.ts',
     'src/modules/metrics/metrics.controller.ts',
   ];
 
