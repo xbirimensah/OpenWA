@@ -161,7 +161,12 @@ export function validateEnv(config: EnvConfig): EnvConfig {
       errors.push(`${key} must be one of ${allowed.map(v => `"${v}"`).join(', ')} (got ${JSON.stringify(value)})`);
     }
   };
-  checkEnum('ENGINE_TYPE', ['whatsapp-web.js', 'baileys']);
+  checkEnum('ENGINE_TYPE', ['whatsapp-web.js', 'baileys', 'meta-cloud-api']);
+  // Fork: the Meta Cloud API engine puts META_GRAPH_VERSION into every Graph URL, so only a version shape passes.
+  const metaGraphVersion = rawEnum('META_GRAPH_VERSION');
+  if (metaGraphVersion !== undefined && !/^v\d{1,3}\.\d{1,2}$/.test(metaGraphVersion)) {
+    errors.push(`META_GRAPH_VERSION must look like "v27.0" (got ${JSON.stringify(metaGraphVersion)})`);
+  }
   checkEnum('STORAGE_TYPE', ['local', 's3']);
   checkEnum('MESSAGE_INLINE_MEDIA', ['inline', 'archive']);
   checkEnum('SQLITE_JOURNAL_MODE', ['WAL', 'DELETE']);

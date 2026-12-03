@@ -70,6 +70,40 @@ export interface MethodCapability {
   evidence?: string;
 }
 
+/** A derived matrix row: the curated wwjs/baileys pair plus the fork's WhatsApp Cloud API column. */
+export interface DerivedMethodCapability extends MethodCapability {
+  metaCloud: AdapterCapability;
+}
+
+/**
+ * Fork: the interface methods the WhatsApp Cloud API adapter (adapters/meta-cloud-api.adapter.ts) implements
+ * against Meta's Graph API. Every other method answers EngineNotSupportedError there, because the Cloud API
+ * has no endpoint for it (groups, channels, labels, history, contact lookups, edits, deletes, polls,
+ * presence, statuses, catalog reads). The parity gate holds this list to the adapter in both directions.
+ */
+export const META_CLOUD_SUPPORTED_METHODS: ReadonlySet<string> = new Set([
+  'destroy',
+  'disconnect',
+  'forceDestroy',
+  'getPhoneNumber',
+  'getPushName',
+  'getQRCode',
+  'getStatus',
+  'initialize',
+  'logout',
+  'reactToMessage',
+  'replyToMessage',
+  'sendAudioMessage',
+  'sendContactMessage',
+  'sendDocumentMessage',
+  'sendImageMessage',
+  'sendLocationMessage',
+  'sendSeen',
+  'sendStickerMessage',
+  'sendTextMessage',
+  'sendVideoMessage',
+]);
+
 /**
  * The hand-curated half: every method whose capability is more than the supported/supported
  * default. Adding a plain supported/supported row here is a no-op by construction (the derivation
@@ -519,17 +553,22 @@ function readInterfaceMethods(): string[] {
  * interface are not reachable from here — the parity gate's stale-curation fence is what makes
  * that visible instead of silent.
  */
-function deriveEngineCapabilityMatrix(): Record<string, MethodCapability> {
-  const matrix: Record<string, MethodCapability> = {};
+function deriveEngineCapabilityMatrix(): Record<string, DerivedMethodCapability> {
+  const matrix: Record<string, DerivedMethodCapability> = {};
   for (const method of readInterfaceMethods()) {
     // Copy, never alias: a consumer mutating its matrix row (or an adapter cell on it) must not
     // write through into CURATED_CAPABILITY_EXCEPTIONS, which every future derivation reads.
-    matrix[method] = copyCapability(
-      CURATED_CAPABILITY_EXCEPTIONS[method] ?? {
-        wwjs: { status: 'supported' },
-        baileys: { status: 'supported' },
-      },
-    );
+    matrix[method] = {
+      ...copyCapability(
+        CURATED_CAPABILITY_EXCEPTIONS[method] ?? {
+          wwjs: { status: 'supported' },
+          baileys: { status: 'supported' },
+        },
+      ),
+      metaCloud: META_CLOUD_SUPPORTED_METHODS.has(method)
+        ? { status: 'supported' }
+        : { status: 'not-available', rootCause: 'library-limitation' },
+    };
   }
   return matrix;
 }
@@ -552,9 +591,9 @@ function copyCapability(entry: MethodCapability): MethodCapability {
  * cache. The memoized object is shared across callers exactly like the const it replaced, and
  * derivation copies each row, so no caller can alias CURATED_CAPABILITY_EXCEPTIONS.
  */
-let cachedMatrix: Record<string, MethodCapability> | undefined;
+let cachedMatrix: Record<string, DerivedMethodCapability> | undefined;
 
-export function engineCapabilityMatrix(): Record<string, MethodCapability> {
+export function engineCapabilityMatrix(): Record<string, DerivedMethodCapability> {
   cachedMatrix ??= deriveEngineCapabilityMatrix();
   return cachedMatrix;
 }

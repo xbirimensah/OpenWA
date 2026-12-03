@@ -885,6 +885,7 @@ export class SessionEngineLifecycle {
       dbSessionId: id,
       proxyUrl: session.proxyUrl || undefined,
       proxyType: session.proxyType || undefined,
+      sessionName: session.name,
     });
     // The proxy is registered with the engine, not re-read from the row later: it is the egress this
     // engine will use until it is replaced, and a fetch made on the session's behalf must match it.

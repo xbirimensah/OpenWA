@@ -278,6 +278,11 @@ services:
       - DATABASE_LOGGING=${DATABASE_LOGGING:-}
       - MAIN_DATABASE_SYNCHRONIZE=${MAIN_DATABASE_SYNCHRONIZE:-}
       - AGENT_CONTEXT_ENABLED=${AGENT_CONTEXT_ENABLED:-}
+      # Fork: WhatsApp Cloud API engine (ENGINE_TYPE=meta-cloud-api). Blank reads as unset.
+      - META_APP_SECRET=${META_APP_SECRET:-}
+      - META_WEBHOOK_VERIFY_TOKEN=${META_WEBHOOK_VERIFY_TOKEN:-}
+      - META_GRAPH_VERSION=${META_GRAPH_VERSION:-}
+      - META_CLOUD_CONFIG_FILE=${META_CLOUD_CONFIG_FILE:-}
       # Rate limits. Blank values are cleared before lower-priority generated config is loaded.
       - RATE_LIMIT_SHORT_TTL=${RATE_LIMIT_SHORT_TTL:-}
       - RATE_LIMIT_SHORT_LIMIT=${RATE_LIMIT_SHORT_LIMIT:-}

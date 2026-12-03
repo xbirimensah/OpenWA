@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BaileysAdapter } from './adapters/baileys.adapter';
 import { WhatsAppWebJsAdapter } from './adapters/whatsapp-web-js.adapter';
+import { MetaCloudApiAdapter } from './adapters/meta-cloud-api.adapter';
 import { CURATED_CAPABILITY_EXCEPTIONS, engineCapabilityMatrix } from './engine-capability-matrix';
 
 /**
@@ -50,10 +51,12 @@ describe('the interface reader sees every member', () => {
 });
 
 type AdapterCtor = { prototype: Record<string, unknown> };
-type AdapterKey = 'wwjs' | 'baileys';
+type AdapterKey = 'wwjs' | 'baileys' | 'metaCloud';
 const ADAPTERS: ReadonlyArray<[AdapterKey, AdapterCtor]> = [
   ['wwjs', WhatsAppWebJsAdapter as unknown as AdapterCtor],
   ['baileys', BaileysAdapter as unknown as AdapterCtor],
+  // Fork: the WhatsApp Cloud API adapter, whose column is derived from META_CLOUD_SUPPORTED_METHODS.
+  ['metaCloud', MetaCloudApiAdapter as unknown as AdapterCtor],
 ];
 
 /**
@@ -120,7 +123,7 @@ const CONDITIONAL_THROW_SITES: Readonly<Record<string, string>> = {
 };
 
 function readDelegateThrows(): Record<string, Set<string>> {
-  const registry: Record<string, Set<string>> = { wwjs: new Set(), baileys: new Set() };
+  const registry: Record<string, Set<string>> = { wwjs: new Set(), baileys: new Set(), metaCloud: new Set() };
   for (const file of adapterFiles()) {
     for (const method of throwsIn(file)) {
       if (method in CONDITIONAL_THROW_SITES) continue;
@@ -139,6 +142,7 @@ function adapterFiles(): string[] {
 function prefixEngine(file: string): AdapterKey | undefined {
   if (file.startsWith('baileys')) return 'baileys';
   if (file.startsWith('wwebjs-') || file.startsWith('whatsapp-web-js')) return 'wwjs';
+  if (file.startsWith('meta-cloud')) return 'metaCloud';
   return undefined;
 }
 

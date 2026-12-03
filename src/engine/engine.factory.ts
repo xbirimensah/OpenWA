@@ -6,6 +6,7 @@ import { IWhatsAppEngine } from './interfaces/whatsapp-engine.interface';
 import { PluginLoaderService, PluginType, IEnginePlugin, PluginManifest } from '../core/plugins';
 import { WhatsAppWebJsPlugin } from './builtin/whatsapp-web-js';
 import { BaileysPlugin } from './builtin/baileys';
+import { META_CLOUD_ENGINE_ID, MetaCloudApiPlugin } from './builtin/meta-cloud-api';
 import { createLogger } from '../common/services/logger.service';
 import { BaileysMessageStoreService } from './adapters/baileys-message-store.service';
 import { LidMappingStoreService } from './identity/lid-mapping-store.service';
@@ -27,6 +28,11 @@ export interface EngineCreateOptions {
   dbSessionId: string;
   proxyUrl?: string;
   proxyType?: 'http' | 'https' | 'socks4' | 'socks5';
+  /**
+   * Session name (fork). Only the Meta Cloud API engine reads it, to find the session's number in its config
+   * file by name as well as by id; the per-call config carries it only when set.
+   */
+  sessionName?: string;
 }
 
 @Injectable()
@@ -94,6 +100,19 @@ export class EngineFactory implements OnModuleInit {
       engineConfig,
     );
 
+    // Fork: the WhatsApp Cloud API engine (ENGINE_TYPE=meta-cloud-api). Reads its own META_* env, so it
+    // takes no part of the engine blob.
+    const metaCloudManifest: PluginManifest = {
+      id: META_CLOUD_ENGINE_ID,
+      name: 'WhatsApp Cloud API Engine',
+      version: '1.0.0',
+      type: PluginType.ENGINE,
+      description: 'Official WhatsApp Cloud API (Meta Graph API) engine adapter',
+      main: 'index.ts',
+      provides: ['whatsapp-engine'],
+    };
+    this.pluginLoader.registerBuiltInPlugin(metaCloudManifest, new MetaCloudApiPlugin(), engineConfig);
+
     // Auto-enable the configured engine
     try {
       await this.pluginLoader.enablePlugin(this.engineType);
@@ -143,6 +162,7 @@ export class EngineFactory implements OnModuleInit {
         proxyType: options.proxyType,
         sessionDataPath: this.sessionDataPath(),
         authDir: this.baileysAuthBase(),
+        ...(options.sessionName !== undefined ? { sessionName: options.sessionName } : {}),
       }) as IWhatsAppEngine;
     }
 

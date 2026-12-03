@@ -113,6 +113,11 @@ export const BLANK_SHADOWED_ENV_KEYS: string[] = [
   'MAIN_DATABASE_SYNCHRONIZE',
   // Fork: opt-in agent-context endpoint.
   'AGENT_CONTEXT_ENABLED',
+  // Fork: WhatsApp Cloud API engine settings.
+  'META_APP_SECRET',
+  'META_WEBHOOK_VERIFY_TOKEN',
+  'META_GRAPH_VERSION',
+  'META_CLOUD_CONFIG_FILE',
   // Redis selection + connection details (#488)
   'REDIS_ENABLED',
   'REDIS_HOST',

@@ -101,10 +101,17 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ DATABASE_CONNECTION_TIMEOUT_MS: '10000' })).not.toThrow();
   });
 
+  it('accepts a Graph version shape for META_GRAPH_VERSION and refuses anything else', () => {
+    expect(() => validateEnv({ META_GRAPH_VERSION: 'v27.0' })).not.toThrow();
+    expect(() => validateEnv({ META_GRAPH_VERSION: '27.0' })).toThrow(/META_GRAPH_VERSION/);
+    expect(() => validateEnv({ META_GRAPH_VERSION: 'v27.0/../x' })).toThrow(/META_GRAPH_VERSION/);
+  });
+
   it('rejects an ENGINE_TYPE typo instead of silently falling back to whatsapp-web.js', () => {
     expect(() => validateEnv({ ENGINE_TYPE: 'bailys' })).toThrow(/ENGINE_TYPE/);
     expect(() => validateEnv({ ENGINE_TYPE: 'whatsapp-web.js' })).not.toThrow();
     expect(() => validateEnv({ ENGINE_TYPE: 'baileys' })).not.toThrow();
+    expect(() => validateEnv({ ENGINE_TYPE: 'meta-cloud-api' })).not.toThrow();
   });
 
   it('rejects a STORAGE_TYPE typo instead of silently falling back to local', () => {
