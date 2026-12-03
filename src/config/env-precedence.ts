@@ -111,6 +111,8 @@ export const BLANK_SHADOWED_ENV_KEYS: string[] = [
   'CACHE_ENABLED',
   'DATABASE_LOGGING',
   'MAIN_DATABASE_SYNCHRONIZE',
+  // Fork: opt-in agent-context endpoint.
+  'AGENT_CONTEXT_ENABLED',
   // Redis selection + connection details (#488)
   'REDIS_ENABLED',
   'REDIS_HOST',
